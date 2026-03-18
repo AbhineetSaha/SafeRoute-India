@@ -1,0 +1,60 @@
+# Environment
+.env
+*.env.local
+*.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.venv/
+venv/
+env/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/build/
+
+# Data files (can be large)
+backend/data/*.csv
+backend/data/*.shp
+backend/data/*.dbf
+backend/data/*.geojson
+
+# OSRM routing data (large binary files — generate locally)
+osrm/*.osm.pbf
+osrm/*.osrm
+osrm/*.osrm.*
+
+# Redis
+dump.rdb
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Docker volumes
+pg_data/
+
+# OS
+.DS_Store
+Thumbs.db
+ehthumbs.db

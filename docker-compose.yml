@@ -1,0 +1,91 @@
+version: '3.9'
+
+services:
+
+  # ── PostgreSQL + PostGIS ───────────────────────────────────────────────────
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: saferoute_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: saferoute
+      POSTGRES_PASSWORD: saferoute
+      POSTGRES_DB: saferoute
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U saferoute -d saferoute"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Redis (route/scoring cache) ────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: saferoute_redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Database migrations (runs once, then exits) ────────────────────────────
+  migrate:
+    build: ./backend
+    container_name: saferoute_migrate
+    command: alembic upgrade head
+    environment:
+      DATABASE_URL: postgresql+asyncpg://saferoute:saferoute@db:5432/saferoute
+      DATABASE_URL_SYNC: postgresql://saferoute:saferoute@db:5432/saferoute
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  # ── FastAPI backend ────────────────────────────────────────────────────────
+  backend:
+    build: ./backend
+    container_name: saferoute_backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://saferoute:saferoute@db:5432/saferoute
+      DATABASE_URL_SYNC: postgresql://saferoute:saferoute@db:5432/saferoute
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./backend:/app   # remove in production; use only for dev hot-reload
+    command: >
+      uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --workers 4
+      --log-level info
+
+  # ── React frontend (Nginx) ─────────────────────────────────────────────────
+  frontend:
+    build: ./frontend
+    container_name: saferoute_frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  pg_data:
