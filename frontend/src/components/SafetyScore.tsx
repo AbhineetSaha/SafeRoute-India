@@ -6,40 +6,41 @@ type Props = {
   size?: 'sm' | 'lg'
 }
 
-const RISK_CONFIG: Record<RiskLevel, { bg: string; text: string; label: string; ring: string }> = {
-  low:       { bg: 'bg-green-100',  text: 'text-green-800',  label: 'Low Risk',      ring: 'ring-green-400' },
-  moderate:  { bg: 'bg-yellow-100', text: 'text-yellow-800', label: 'Moderate Risk', ring: 'ring-yellow-400' },
-  high:      { bg: 'bg-orange-100', text: 'text-orange-800', label: 'High Risk',      ring: 'ring-orange-400' },
-  very_high: { bg: 'bg-red-100',    text: 'text-red-800',    label: 'Very High Risk', ring: 'ring-red-500' },
+const RISK_CONFIG: Record<RiskLevel, { glow: string; color: string; label: string; border: string }> = {
+  low:       { glow: 'shadow-[0_0_12px_rgba(16,185,129,0.4)]', color: 'text-safe-400',   label: 'Low Risk',      border: 'border-safe-500/30' },
+  moderate:  { glow: 'shadow-[0_0_12px_rgba(245,158,11,0.4)]', color: 'text-amber-400',   label: 'Moderate Risk', border: 'border-amber-500/30' },
+  high:      { glow: 'shadow-[0_0_12px_rgba(249,115,22,0.4)]', color: 'text-orange-400',  label: 'High Risk',     border: 'border-orange-500/30' },
+  very_high: { glow: 'shadow-[0_0_12px_rgba(239,68,68,0.4)]',  color: 'text-danger-400',  label: 'Very High',     border: 'border-danger-500/30' },
 }
 
 export function scoreColor(score: number): string {
-  if (score >= 75) return '#057a55'
-  if (score >= 50) return '#d97706'
-  if (score >= 25) return '#ea580c'
-  return '#dc2626'
+  if (score >= 75) return '#10b981'
+  if (score >= 50) return '#f59e0b'
+  if (score >= 25) return '#f97316'
+  return '#ef4444'
 }
 
 export default function SafetyScore({ score, riskLevel, size = 'sm' }: Props) {
   const cfg = RISK_CONFIG[riskLevel]
   const isLg = size === 'lg'
+  const color = scoreColor(score)
 
   return (
-    <div className="flex items-center gap-2">
-      {/* Circular score badge */}
+    <div className="flex items-center gap-2.5">
       <div
         className={`${isLg ? 'w-14 h-14 text-xl' : 'w-10 h-10 text-base'}
-          rounded-full ring-2 ${cfg.ring} ${cfg.bg} flex items-center justify-center
-          font-bold ${cfg.text} shrink-0`}
+          rounded-full border ${cfg.border} bg-white/5 flex items-center justify-center
+          font-display font-bold ${cfg.color} shrink-0 ${cfg.glow} glow-badge`}
+        style={{ textShadow: `0 0 8px ${color}60` }}
       >
         {score}
       </div>
       <div>
-        <div className={`font-semibold ${cfg.text} ${isLg ? 'text-base' : 'text-sm'}`}>
+        <div className={`font-display font-semibold ${cfg.color} ${isLg ? 'text-sm' : 'text-xs'}`}>
           {cfg.label}
         </div>
         {isLg && (
-          <div className="text-xs text-gray-500">Safety score out of 100</div>
+          <div className="text-[10px] text-white/30 font-display">Safety score / 100</div>
         )}
       </div>
     </div>

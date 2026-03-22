@@ -10,7 +10,7 @@ import StatsDashboard from './components/StatsDashboard'
 import RiskForecast from './components/RiskForecast'
 import SafetyCorridorAlert from './components/SafetyCorridorAlert'
 import { scoreRoutes, getHotspots, getNearbyReports, getSafetyCorridor } from './services/api'
-import type { ScoredRoute, RouteResponse, Hotspot, CommunityReport, RouteFormState, SafetyCorridorResponse } from './types'
+import type { ScoredRoute, RouteResponse, Hotspot, CommunityReport, RouteFormState, SafetyCorridorResponse, RecommendationExplanation } from './types'
 
 type Tab = 'routes' | 'stats'
 
@@ -37,26 +37,18 @@ function AppContent() {
   const [origin, setOrigin] = useState<[number, number] | null>(null)
   const [destination, setDestination] = useState<[number, number] | null>(null)
 
-  // Women's safety state
   const [womenSafetyMode, setWomenSafetyMode] = useState(false)
   const [communityReports, setCommunityReports] = useState<CommunityReport[]>([])
   const [showReportForm, setShowReportForm] = useState(false)
 
-  // Track last search params for re-scoring
   const [lastSearch, setLastSearch] = useState<RouteFormState | null>(null)
-
-  // Mobile drawer state
   const [drawerOpen, setDrawerOpen] = useState(true)
-
-  // Tab state
   const [activeTab, setActiveTab] = useState<Tab>('routes')
 
-  // Map click state for setting origin/destination
   const [clickMode, setClickMode] = useState<'origin' | 'destination' | null>(null)
   const [pendingOrigin, setPendingOrigin] = useState<[number, number] | null>(null)
   const [pendingDest, setPendingDest] = useState<[number, number] | null>(null)
 
-  // Safety Corridor state
   const [corridorData, setCorridorData] = useState<SafetyCorridorResponse | null>(null)
 
   const handleSearch = useCallback(async (form: RouteFormState, womenMode?: boolean) => {
@@ -88,7 +80,6 @@ function AppContent() {
       setSelectedRouteIndex(routeResp.recommended_index)
       setHotspots(hotspotData)
 
-      // Collapse drawer on mobile after results load
       if (window.innerWidth < 768) setDrawerOpen(false)
 
       if (useWomenMode) {
@@ -128,7 +119,6 @@ function AppContent() {
     } else if (!pendingDest) {
       setPendingDest([lat, lon])
       setDestination([lat, lon])
-      // Auto-trigger search
       handleSearch({
         originLat: String(pendingOrigin[0]),
         originLon: String(pendingOrigin[1]),
@@ -136,19 +126,16 @@ function AppContent() {
         destLon: String(lon),
         departureHour: '',
       })
-      // Reset for next use
       setPendingOrigin(null)
       setPendingDest(null)
     }
   }, [pendingOrigin, pendingDest, handleSearch])
 
-  // Safety Corridor: check when route has segment risks and user has geolocation
   useEffect(() => {
     if (!response) { setCorridorData(null); return }
     const selectedRoute = response.routes[selectedRouteIndex]
     if (!selectedRoute?.segment_risks?.length) { setCorridorData(null); return }
 
-    // Use navigator.geolocation for live position
     if (!navigator.geolocation) return
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
@@ -157,7 +144,6 @@ function AppContent() {
           .catch(() => setCorridorData(null))
       },
       () => {
-        // Geolocation denied/failed — use route origin as fallback
         if (origin) {
           getSafetyCorridor(origin[0], origin[1], selectedRoute.segment_risks!)
             .then(setCorridorData)
@@ -169,89 +155,112 @@ function AppContent() {
     return () => navigator.geolocation.clearWatch(watchId)
   }, [response, selectedRouteIndex, origin])
 
-  const tabButton = (tab: Tab, label: string) => (
-    <button
-      onClick={() => setActiveTab(tab)}
-      className={`flex-1 text-sm font-semibold py-2 rounded-lg transition-colors ${
-        activeTab === tab ? 'bg-primary text-white' : 'text-gray-500 hover:text-gray-700'
-      }`}
-    >
-      {label}
-    </button>
+  const sidebarContent = (
+    <div className="stagger-children flex flex-col gap-3">
+      {/* Tab pills */}
+      <div className="glass-panel-lighter rounded-xl p-1 flex gap-1">
+        {(['routes', 'stats'] as Tab[]).map(tab => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`flex-1 text-xs font-display font-semibold py-2 rounded-lg transition-all duration-200 ${
+              activeTab === tab
+                ? 'bg-amber-500/20 text-amber-400 shadow-inner'
+                : 'text-white/40 hover:text-white/60'
+            }`}
+          >
+            {tab === 'routes' ? 'Routes' : 'Statistics'}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'stats' ? (
+        <StatsDashboard />
+      ) : (
+        <>
+          {!response && <RiskForecast />}
+          <SearchForm onSearch={handleSearch} loading={loading} />
+          <WomenSafetyToggle enabled={womenSafetyMode} onToggle={handleWomenSafetyToggle} />
+
+          {response && (
+            <div className="glass-panel-lighter rounded-xl px-4 py-3 flex items-center justify-between">
+              <span className="text-xs font-medium text-white/60">Accident hotspots</span>
+              <button
+                onClick={() => setShowHotspots(v => !v)}
+                className={`w-10 h-5 rounded-full transition-all duration-300 ${
+                  showHotspots ? 'bg-amber-500' : 'bg-white/10'
+                } relative`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform duration-300 ${
+                    showHotspots ? 'translate-x-5' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          )}
+
+          {womenSafetyMode && (
+            <button
+              onClick={() => setShowReportForm(true)}
+              className="glass-panel-lighter rounded-xl px-4 py-3 text-xs font-display font-semibold text-purple-300 hover:text-purple-200 hover:bg-purple-500/10 transition-all flex items-center gap-2 border border-purple-500/20"
+            >
+              <span className="w-5 h-5 rounded-full bg-purple-500/20 flex items-center justify-center text-[10px]">+</span>
+              Report Unsafe Area
+            </button>
+          )}
+
+          {error && (
+            <div className="rounded-xl p-4 text-xs bg-danger-500/10 border border-danger-500/20 text-danger-400 flex items-start gap-2 animate-slide-up">
+              <svg className="w-4 h-4 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+              </svg>
+              <div>
+                <p className="font-display font-semibold mb-0.5">Route scoring failed</p>
+                <p className="text-danger-300/80">{error}</p>
+              </div>
+            </div>
+          )}
+
+          {response && (
+            <RoutePanel
+              routes={response.routes}
+              recommended={response.recommended_index}
+              selectedIndex={selectedRouteIndex}
+              onSelect={setSelectedRouteIndex}
+              originAddress={response.origin_address}
+              destAddress={response.destination_address}
+              coverageNote={response.data_coverage_note}
+              womenSafetyMode={womenSafetyMode}
+              departureHour={lastSearch?.departureHour ? parseInt(lastSearch.departureHour, 10) : null}
+              originCoords={origin}
+              destCoords={destination}
+              recommendationExplanation={response.recommendation_explanation}
+            />
+          )}
+        </>
+      )}
+    </div>
   )
 
   return (
-    <div className="h-screen w-screen flex flex-col md:flex-row overflow-hidden bg-gray-100">
+    <div className="h-screen w-screen flex flex-col md:flex-row overflow-hidden bg-navy-900 bg-topo-pattern relative grain">
       {/* Desktop sidebar */}
-      <aside className="hidden md:flex w-96 shrink-0 flex-col gap-3 p-4 overflow-y-auto z-10">
-        {/* Tabs */}
-        <div className="bg-white rounded-xl shadow p-1 flex gap-1">
-          {tabButton('routes', 'Routes')}
-          {tabButton('stats', 'Statistics')}
+      <aside className="hidden md:flex w-[400px] shrink-0 flex-col gap-3 p-4 overflow-y-auto z-10 relative">
+        {/* Brand header */}
+        <div className="flex items-center gap-3 mb-1">
+          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-glow-amber">
+            <svg className="w-5 h-5 text-navy-900" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5C17.944 5.328 18 5.662 18 6c0 5.225-3.34 9.67-8 11.317C5.34 15.67 2 11.225 2 6c0-.338.056-.672.166-1.001z" clipRule="evenodd" />
+            </svg>
+          </div>
+          <div>
+            <h1 className="font-display font-bold text-lg text-white tracking-tight leading-none">SafeRoute</h1>
+            <p className="text-[10px] text-amber-400/60 font-display font-medium tracking-widest uppercase">India</p>
+          </div>
         </div>
 
-        {activeTab === 'stats' ? (
-          <StatsDashboard />
-        ) : (
-          <>
-        {!response && <RiskForecast />}
-        <SearchForm onSearch={handleSearch} loading={loading} />
-        <WomenSafetyToggle enabled={womenSafetyMode} onToggle={handleWomenSafetyToggle} />
-
-        {response && (
-          <div className="bg-white rounded-xl shadow px-4 py-3 flex items-center justify-between">
-            <span className="text-sm font-medium text-gray-700">Show accident hotspots</span>
-            <button
-              onClick={() => setShowHotspots(v => !v)}
-              className={`w-11 h-6 rounded-full transition-colors ${
-                showHotspots ? 'bg-primary' : 'bg-gray-300'
-              } relative`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                  showHotspots ? 'translate-x-5' : ''
-                }`}
-              />
-            </button>
-          </div>
-        )}
-
-        {womenSafetyMode && (
-          <button
-            onClick={() => setShowReportForm(true)}
-            className="bg-purple-50 border border-purple-200 rounded-xl px-4 py-3 text-sm font-semibold text-purple-700 hover:bg-purple-100 transition-colors flex items-center gap-2"
-          >
-            Report Unsafe Area
-          </button>
-        )}
-
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700 flex items-start gap-2">
-            <span className="shrink-0 mt-0.5">!</span>
-            <div>
-              <p className="font-semibold mb-0.5">Route scoring failed</p>
-              <p>{error}</p>
-            </div>
-          </div>
-        )}
-
-        {response && (
-          <RoutePanel
-            routes={response.routes}
-            recommended={response.recommended_index}
-            selectedIndex={selectedRouteIndex}
-            onSelect={setSelectedRouteIndex}
-            originAddress={response.origin_address}
-            destAddress={response.destination_address}
-            coverageNote={response.data_coverage_note}
-            womenSafetyMode={womenSafetyMode}
-            departureHour={lastSearch?.departureHour ? parseInt(lastSearch.departureHour, 10) : null}
-            originCoords={origin}
-            destCoords={destination}
-          />
-        )}
-          </>
-        )}
+        {sidebarContent}
       </aside>
 
       {/* Map */}
@@ -270,14 +279,14 @@ function AppContent() {
 
         {womenSafetyMode && <SOSButton womenSafetyMode />}
 
-        {/* Safety Corridor Alert */}
         {corridorData && !corridorData.is_currently_safe && (
           <SafetyCorridorAlert corridor={corridorData} />
         )}
 
         {/* Map click hint */}
         {!response && !loading && (
-          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-white/90 backdrop-blur rounded-full px-4 py-2 shadow-lg text-xs text-gray-600 hidden md:block">
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-full px-5 py-2.5 text-xs text-white/50 font-display hidden md:flex items-center gap-2 animate-fade-in">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
             {!pendingOrigin
               ? 'Click the map to set origin, or use the search form'
               : 'Click the map to set destination'}
@@ -285,7 +294,7 @@ function AppContent() {
         )}
 
         {showReportForm && (
-          <div className="absolute inset-0 bg-black/30 flex items-center justify-center z-40">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-40">
             <ReportForm
               onClose={() => setShowReportForm(false)}
               mapCenter={origin}
@@ -296,27 +305,30 @@ function AppContent() {
 
         {/* Loading overlay */}
         {loading && (
-          <div className="absolute inset-0 bg-black/20 flex items-center justify-center z-50">
-            <div className="bg-white rounded-2xl p-6 flex flex-col items-center gap-3 shadow-xl">
-              <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-gray-700">Scoring routes...</p>
+          <div className="absolute inset-0 bg-navy-900/60 backdrop-blur-sm flex items-center justify-center z-50">
+            <div className="glass-panel rounded-2xl p-8 flex flex-col items-center gap-4 shadow-panel animate-fade-in">
+              <div className="relative">
+                <div className="w-12 h-12 border-2 border-amber-500/30 rounded-full" />
+                <div className="absolute inset-0 w-12 h-12 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+              </div>
+              <p className="text-sm font-display font-medium text-white/70">Scoring routes...</p>
             </div>
           </div>
         )}
 
         {/* Legend */}
         {response && (
-          <div className="absolute bottom-4 md:bottom-4 right-4 bg-white rounded-xl shadow-lg p-3 z-20 text-xs hidden md:block">
-            <p className="font-semibold text-gray-700 mb-2">Safety Score</p>
+          <div className="absolute bottom-4 md:bottom-4 right-4 glass-panel rounded-xl p-3 z-20 text-xs hidden md:block animate-slide-up">
+            <p className="font-display font-semibold text-white/70 mb-2 text-[10px] uppercase tracking-wider">Safety Scale</p>
             {[
-              { label: '75-100  Low risk', color: '#057a55' },
-              { label: '50-74  Moderate', color: '#d97706' },
-              { label: '25-49  High risk', color: '#ea580c' },
-              { label: '0-24   Very high', color: '#dc2626' },
+              { label: '75-100  Low risk', color: '#10b981' },
+              { label: '50-74   Moderate', color: '#f59e0b' },
+              { label: '25-49   High risk', color: '#f97316' },
+              { label: '0-24    Very high', color: '#ef4444' },
             ].map(({ label, color }) => (
               <div key={label} className="flex items-center gap-2 mb-1">
-                <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                <span className="text-gray-600">{label}</span>
+                <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: color, boxShadow: `0 0 6px ${color}40` }} />
+                <span className="text-white/50">{label}</span>
               </div>
             ))}
           </div>
@@ -325,7 +337,7 @@ function AppContent() {
         {/* Mobile: floating search button */}
         <button
           onClick={() => setDrawerOpen(v => !v)}
-          className="md:hidden absolute top-4 left-4 z-30 bg-white shadow-lg rounded-full px-4 py-2.5 text-sm font-semibold text-gray-700 flex items-center gap-2"
+          className="md:hidden absolute top-4 left-4 z-30 glass-panel rounded-full px-4 py-2.5 text-xs font-display font-semibold text-amber-400 flex items-center gap-2 shadow-panel"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -340,71 +352,15 @@ function AppContent() {
           drawerOpen ? 'translate-y-0' : 'translate-y-[calc(100%-3rem)]'
         }`}
       >
-        {/* Drawer handle */}
         <div
           className="flex justify-center py-2 cursor-pointer"
           onClick={() => setDrawerOpen(v => !v)}
         >
-          <div className="w-10 h-1.5 bg-gray-300 rounded-full" />
+          <div className="w-10 h-1 bg-white/20 rounded-full" />
         </div>
 
-        <div className="bg-gray-100 rounded-t-2xl shadow-[0_-4px_20px_rgba(0,0,0,0.15)] max-h-[75vh] overflow-y-auto p-4 flex flex-col gap-3">
-          {!response && <RiskForecast />}
-          <SearchForm onSearch={handleSearch} loading={loading} />
-          <WomenSafetyToggle enabled={womenSafetyMode} onToggle={handleWomenSafetyToggle} />
-
-          {response && (
-            <div className="bg-white rounded-xl shadow px-4 py-3 flex items-center justify-between">
-              <span className="text-sm font-medium text-gray-700">Show accident hotspots</span>
-              <button
-                onClick={() => setShowHotspots(v => !v)}
-                className={`w-11 h-6 rounded-full transition-colors ${
-                  showHotspots ? 'bg-primary' : 'bg-gray-300'
-                } relative`}
-              >
-                <span
-                  className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${
-                    showHotspots ? 'translate-x-5' : ''
-                  }`}
-                />
-              </button>
-            </div>
-          )}
-
-          {womenSafetyMode && (
-            <button
-              onClick={() => setShowReportForm(true)}
-              className="bg-purple-50 border border-purple-200 rounded-xl px-4 py-3 text-sm font-semibold text-purple-700 hover:bg-purple-100 transition-colors flex items-center gap-2"
-            >
-              Report Unsafe Area
-            </button>
-          )}
-
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700 flex items-start gap-2">
-              <span className="shrink-0 mt-0.5">!</span>
-              <div>
-                <p className="font-semibold mb-0.5">Route scoring failed</p>
-                <p>{error}</p>
-              </div>
-            </div>
-          )}
-
-          {response && (
-            <RoutePanel
-              routes={response.routes}
-              recommended={response.recommended_index}
-              selectedIndex={selectedRouteIndex}
-              onSelect={setSelectedRouteIndex}
-              originAddress={response.origin_address}
-              destAddress={response.destination_address}
-              coverageNote={response.data_coverage_note}
-              womenSafetyMode={womenSafetyMode}
-              departureHour={lastSearch?.departureHour ? parseInt(lastSearch.departureHour, 10) : null}
-              originCoords={origin}
-              destCoords={destination}
-            />
-          )}
+        <div className="bg-navy-900/95 backdrop-blur-xl rounded-t-2xl shadow-panel border-t border-white/5 max-h-[75vh] overflow-y-auto p-4">
+          {sidebarContent}
         </div>
       </div>
     </div>

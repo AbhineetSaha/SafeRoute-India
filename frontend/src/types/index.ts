@@ -73,9 +73,25 @@ export type ScoredRoute = {
   risk_profile?: RiskProfile | null
 }
 
+export type RecommendationFactor = {
+  category: string
+  short: string
+  detail: string | null
+  advantage_magnitude: number
+}
+
+export type RecommendationExplanation = {
+  headline: string
+  factors: RecommendationFactor[]
+  score_comparison: string
+  close_call: boolean
+  close_call_note: string | null
+}
+
 export type RouteResponse = {
   routes: ScoredRoute[]
   recommended_index: number
+  recommendation_explanation?: RecommendationExplanation | null
   origin_address: string | null
   destination_address: string | null
   data_coverage_note: string

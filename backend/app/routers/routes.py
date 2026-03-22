@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.schemas.route import RouteRequest, RouteResponse, ScoredRoute
 from app.services import routing as routing_svc
 from app.services import scoring as scoring_svc
+from app.services.recommendation import build_recommendation_explanation
 from app.services.geocoding import reverse_geocode
 from app.core.logging import logger
 from app.core.config import get_settings
@@ -92,6 +93,9 @@ async def score_routes(
     # Recommended = highest safety score
     recommended_index = max(range(len(scored_routes)), key=lambda i: scored_routes[i].safety_score)
 
+    # Build recommendation explanation
+    explanation = build_recommendation_explanation(scored_routes, recommended_index)
+
     # Reverse geocode origin/dest in parallel (best-effort)
     origin_addr, dest_addr = None, None
     try:
@@ -111,6 +115,7 @@ async def score_routes(
     return RouteResponse(
         routes=scored_routes,
         recommended_index=recommended_index,
+        recommendation_explanation=explanation,
         origin_address=origin_addr,
         destination_address=dest_addr,
         data_coverage_note=coverage_note,

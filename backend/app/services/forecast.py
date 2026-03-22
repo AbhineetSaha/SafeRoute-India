@@ -39,7 +39,7 @@ _FORECAST_SQL = text("""
 _DAILY_AVG_SQL = text("""
     SELECT
         COUNT(*)::float / GREATEST(
-            EXTRACT(DAY FROM (MAX(accident_date) - MIN(accident_date))),
+            (MAX(accident_date) - MIN(accident_date)),
             1
         ) AS daily_avg
     FROM accidents

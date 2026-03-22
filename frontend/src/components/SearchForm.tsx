@@ -52,10 +52,10 @@ type PlaceInputProps = {
   value: string
   onChange: (text: string) => void
   onSelect: (name: string, lat: string, lon: string) => void
-  color: 'green' | 'red'
+  variant: 'origin' | 'destination'
 }
 
-function PlaceInput({ label, placeholder, value, onChange, onSelect, color }: PlaceInputProps) {
+function PlaceInput({ label, placeholder, value, onChange, onSelect, variant }: PlaceInputProps) {
   const [suggestions, setSuggestions] = useState<NominatimResult[]>([])
   const [showDropdown, setShowDropdown] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -91,18 +91,18 @@ function PlaceInput({ label, placeholder, value, onChange, onSelect, color }: Pl
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const bgColor = color === 'green' ? 'bg-green-50' : 'bg-red-50'
-  const textColor = color === 'green' ? 'text-green-800' : 'text-red-800'
-  const dotColor = color === 'green' ? 'bg-green-500' : 'bg-red-500'
+  const dotColor = variant === 'origin' ? 'bg-safe-400' : 'bg-danger-400'
+  const dotGlow = variant === 'origin' ? 'shadow-[0_0_6px_rgba(52,211,153,0.5)]' : 'shadow-[0_0_6px_rgba(248,113,113,0.5)]'
+  const labelColor = variant === 'origin' ? 'text-safe-400' : 'text-danger-400'
 
   return (
-    <div ref={containerRef} className={`${bgColor} rounded-xl p-3 relative`}>
-      <div className="flex items-center gap-2 mb-2">
-        <div className={`w-2.5 h-2.5 rounded-full ${dotColor}`} />
-        <p className={`text-xs font-bold ${textColor}`}>{label}</p>
+    <div ref={containerRef} className="relative">
+      <div className="flex items-center gap-2.5 mb-1.5">
+        <div className={`w-2 h-2 rounded-full ${dotColor} ${dotGlow}`} />
+        <p className={`text-[10px] font-display font-semibold uppercase tracking-wider ${labelColor}`}>{label}</p>
       </div>
       <input
-        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-white"
+        className="w-full bg-white/5 border border-white/8 rounded-lg px-3 py-2.5 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 focus:bg-white/8 transition-all font-body"
         type="text"
         placeholder={placeholder}
         value={value}
@@ -113,16 +113,16 @@ function PlaceInput({ label, placeholder, value, onChange, onSelect, color }: Pl
         onFocus={() => suggestions.length > 0 && setShowDropdown(true)}
       />
       {loading && (
-        <div className="absolute right-5 top-[2.6rem]">
-          <div className="w-4 h-4 border-2 border-gray-300 border-t-primary rounded-full animate-spin" />
+        <div className="absolute right-3 top-[2.4rem]">
+          <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-amber-400 rounded-full animate-spin" />
         </div>
       )}
       {showDropdown && suggestions.length > 0 && (
-        <ul className="absolute left-3 right-3 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-48 overflow-y-auto">
+        <ul className="absolute left-0 right-0 top-full mt-1 glass-panel rounded-lg shadow-panel z-50 max-h-48 overflow-y-auto">
           {suggestions.map((s, i) => (
             <li
               key={`${s.lat}-${s.lon}-${i}`}
-              className="px-3 py-2 text-sm text-gray-700 hover:bg-blue-50 cursor-pointer border-b border-gray-50 last:border-0"
+              className="px-3 py-2.5 text-xs text-white/70 hover:bg-amber-500/10 hover:text-amber-300 cursor-pointer border-b border-white/5 last:border-0 transition-colors"
               onMouseDown={() => {
                 onSelect(s.display_name, s.lat, s.lon)
                 setShowDropdown(false)
@@ -167,18 +167,14 @@ export default function SearchForm({ onSearch, loading }: Props) {
   const canSubmit = originCoords && destCoords && !loading
 
   return (
-    <div className="bg-white rounded-2xl shadow-lg p-5 flex flex-col gap-4">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">SafeRoute India</h1>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Find the safest route using real accident data
-          </p>
-        </div>
+    <div className="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+      {/* Header row */}
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-display font-medium text-white/30 uppercase tracking-widest">Route Planner</p>
         <button
           type="button"
           onClick={() => setShowAbout(true)}
-          className="text-xs text-primary hover:underline shrink-0 mt-1"
+          className="text-[10px] text-amber-400/60 hover:text-amber-400 transition-colors font-display font-medium uppercase tracking-wider"
         >
           How it works
         </button>
@@ -186,16 +182,16 @@ export default function SearchForm({ onSearch, loading }: Props) {
 
       <AboutModal open={showAbout} onClose={() => setShowAbout(false)} />
 
-      {/* Presets */}
+      {/* Quick routes */}
       <div>
-        <p className="text-xs font-semibold text-gray-500 mb-2">Quick routes</p>
+        <p className="text-[10px] font-display font-medium text-white/25 uppercase tracking-wider mb-2">Quick routes</p>
         <div className="flex flex-wrap gap-1.5">
           {PRESETS.map(p => (
             <button
               key={p.label}
               type="button"
               onClick={() => applyPreset(p)}
-              className="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-full hover:bg-blue-100 transition-colors"
+              className="text-[10px] font-display font-medium bg-white/5 text-white/40 px-2.5 py-1 rounded-full hover:bg-amber-500/10 hover:text-amber-400 transition-all border border-white/5 hover:border-amber-500/20"
             >
               {p.label}
             </button>
@@ -203,43 +199,50 @@ export default function SearchForm({ onSearch, loading }: Props) {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <PlaceInput
-          label="Origin"
-          placeholder="Search place, e.g. Connaught Place"
-          value={originText}
-          onChange={(text) => {
-            setOriginText(text)
-            setOriginCoords(null)
-          }}
-          onSelect={(name, lat, lon) => {
-            setOriginText(name.split(',')[0])
-            setOriginCoords({ lat, lon })
-          }}
-          color="green"
-        />
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {/* Connected origin/destination inputs */}
+        <div className="relative flex flex-col gap-3">
+          {/* Connecting line between dots */}
+          <div className="absolute left-[3px] top-[10px] bottom-[60px] w-px bg-gradient-to-b from-safe-400/40 via-white/10 to-danger-400/40" />
 
-        <PlaceInput
-          label="Destination"
-          placeholder="Search place, e.g. Gurgaon"
-          value={destText}
-          onChange={(text) => {
-            setDestText(text)
-            setDestCoords(null)
-          }}
-          onSelect={(name, lat, lon) => {
-            setDestText(name.split(',')[0])
-            setDestCoords({ lat, lon })
-          }}
-          color="red"
-        />
+          <PlaceInput
+            label="Origin"
+            placeholder="Search city or place..."
+            value={originText}
+            onChange={(text) => {
+              setOriginText(text)
+              setOriginCoords(null)
+            }}
+            onSelect={(name, lat, lon) => {
+              setOriginText(name.split(',')[0])
+              setOriginCoords({ lat, lon })
+            }}
+            variant="origin"
+          />
 
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
-            Departure Hour (optional, 0-23)
+          <PlaceInput
+            label="Destination"
+            placeholder="Search city or place..."
+            value={destText}
+            onChange={(text) => {
+              setDestText(text)
+              setDestCoords(null)
+            }}
+            onSelect={(name, lat, lon) => {
+              setDestText(name.split(',')[0])
+              setDestCoords({ lat, lon })
+            }}
+            variant="destination"
+          />
+        </div>
+
+        {/* Departure hour */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-[10px] font-display font-medium text-white/25 uppercase tracking-wider">
+            Departure Hour (optional)
           </label>
           <input
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+            className="bg-white/5 border border-white/8 rounded-lg px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:border-amber-500/50 transition-all font-body"
             type="number"
             min={0}
             max={23}
@@ -252,9 +255,13 @@ export default function SearchForm({ onSearch, loading }: Props) {
         <button
           type="submit"
           disabled={!canSubmit}
-          className="bg-primary text-white rounded-xl py-2.5 font-semibold text-sm hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+          className={`relative rounded-xl py-3 font-display font-semibold text-sm transition-all overflow-hidden ${
+            canSubmit
+              ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-navy-900 hover:from-amber-400 hover:to-amber-500 shadow-glow-amber active:scale-[0.98]'
+              : 'bg-white/5 text-white/25 cursor-not-allowed'
+          }`}
         >
-          {loading ? 'Scoring routes\u2026' : !originCoords || !destCoords ? 'Select origin & destination' : 'Find Safest Route'}
+          {loading ? 'Scoring routes...' : !originCoords || !destCoords ? 'Select origin & destination' : 'Find Safest Route'}
         </button>
       </form>
     </div>
