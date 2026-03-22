@@ -29,10 +29,10 @@ export default function StatsDashboard() {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl shadow-lg p-5 flex flex-col gap-4">
-        <h2 className="text-lg font-bold text-gray-900">Accident Statistics</h2>
+      <div className="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+        <h2 className="text-sm font-display font-bold text-white/70">Accident Statistics</h2>
         <div className="flex items-center justify-center py-8">
-          <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-amber-500/30 border-t-amber-400 rounded-full animate-spin" />
         </div>
       </div>
     )
@@ -40,9 +40,9 @@ export default function StatsDashboard() {
 
   if (error) {
     return (
-      <div className="bg-white rounded-2xl shadow-lg p-5 flex flex-col gap-4">
-        <h2 className="text-lg font-bold text-gray-900">Accident Statistics</h2>
-        <p className="text-sm text-red-600">{error}</p>
+      <div className="glass-panel rounded-2xl p-5 flex flex-col gap-4">
+        <h2 className="text-sm font-display font-bold text-white/70">Accident Statistics</h2>
+        <p className="text-xs text-danger-400">{error}</p>
       </div>
     )
   }
@@ -51,21 +51,21 @@ export default function StatsDashboard() {
 
   const total = stats.total_accidents || 1
   const barData = [
-    { label: 'Fatal', count: stats.fatal, color: 'bg-red-500', textColor: 'text-red-700' },
-    { label: 'Grievous', count: stats.grievous, color: 'bg-orange-500', textColor: 'text-orange-700' },
-    { label: 'Minor', count: stats.minor, color: 'bg-yellow-500', textColor: 'text-yellow-700' },
-    { label: 'Other', count: total - stats.fatal - stats.grievous - stats.minor, color: 'bg-gray-400', textColor: 'text-gray-600' },
+    { label: 'Fatal', count: stats.fatal, color: '#ef4444', textColor: 'text-danger-400' },
+    { label: 'Grievous', count: stats.grievous, color: '#f97316', textColor: 'text-orange-400' },
+    { label: 'Minor', count: stats.minor, color: '#f59e0b', textColor: 'text-amber-400' },
+    { label: 'Other', count: total - stats.fatal - stats.grievous - stats.minor, color: '#475569', textColor: 'text-white/30' },
   ]
   const maxCount = Math.max(...barData.map(b => b.count), 1)
 
   return (
-    <div className="bg-white rounded-2xl shadow-lg p-5 flex flex-col gap-4">
+    <div className="glass-panel rounded-2xl p-5 flex flex-col gap-4 animate-slide-up">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-gray-900">Accident Statistics</h2>
+        <h2 className="text-sm font-display font-bold text-white/70">Accident Statistics</h2>
         <select
           value={selectedState}
           onChange={e => setSelectedState(e.target.value)}
-          className="text-xs border border-gray-300 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-primary"
+          className="text-[10px] bg-white/5 border border-white/8 rounded-lg px-2 py-1.5 text-white/60 focus:outline-none focus:border-amber-500/50 font-body"
         >
           <option value="">All India</option>
           {STATES.filter(Boolean).map(s => (
@@ -76,33 +76,37 @@ export default function StatsDashboard() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="bg-blue-50 rounded-xl p-3 text-center">
-          <p className="text-2xl font-bold text-blue-700">{stats.total_accidents.toLocaleString()}</p>
-          <p className="text-xs text-gray-500">Total Accidents</p>
+        <div className="bg-amber-500/8 border border-amber-500/10 rounded-xl p-3 text-center">
+          <p className="text-xl font-display font-bold text-amber-400">{stats.total_accidents.toLocaleString()}</p>
+          <p className="text-[10px] text-white/30 font-display">Total</p>
         </div>
-        <div className="bg-red-50 rounded-xl p-3 text-center">
-          <p className="text-2xl font-bold text-red-700">{stats.fatal.toLocaleString()}</p>
-          <p className="text-xs text-gray-500">Fatal</p>
+        <div className="bg-danger-500/8 border border-danger-500/10 rounded-xl p-3 text-center">
+          <p className="text-xl font-display font-bold text-danger-400">{stats.fatal.toLocaleString()}</p>
+          <p className="text-[10px] text-white/30 font-display">Fatal</p>
         </div>
-        <div className="bg-green-50 rounded-xl p-3 text-center">
-          <p className="text-2xl font-bold text-green-700">{stats.states_covered}</p>
-          <p className="text-xs text-gray-500">States Covered</p>
+        <div className="bg-safe-500/8 border border-safe-500/10 rounded-xl p-3 text-center">
+          <p className="text-xl font-display font-bold text-safe-400">{stats.states_covered}</p>
+          <p className="text-[10px] text-white/30 font-display">States</p>
         </div>
       </div>
 
       {/* Bar chart */}
       <div>
-        <p className="text-xs font-semibold text-gray-600 mb-2">Severity Breakdown</p>
+        <p className="text-[10px] font-display font-semibold text-white/30 mb-2 uppercase tracking-wider">Severity Breakdown</p>
         <div className="flex flex-col gap-2">
           {barData.map(b => (
             <div key={b.label} className="flex items-center gap-2">
-              <span className={`text-xs font-semibold w-16 text-right ${b.textColor}`}>{b.label}</span>
-              <div className="flex-1 bg-gray-100 rounded-full h-5 overflow-hidden">
+              <span className={`text-[10px] font-display font-semibold w-14 text-right ${b.textColor}`}>{b.label}</span>
+              <div className="flex-1 bg-white/5 rounded-full h-4 overflow-hidden">
                 <div
-                  className={`${b.color} h-full rounded-full transition-all duration-500 flex items-center justify-end pr-2`}
-                  style={{ width: `${Math.max((b.count / maxCount) * 100, 2)}%` }}
+                  className="h-full rounded-full transition-all duration-700 flex items-center justify-end pr-2"
+                  style={{
+                    width: `${Math.max((b.count / maxCount) * 100, 2)}%`,
+                    backgroundColor: b.color,
+                    opacity: 0.7,
+                  }}
                 >
-                  <span className="text-xs text-white font-semibold">
+                  <span className="text-[10px] text-white/80 font-display font-semibold">
                     {b.count > 0 ? b.count.toLocaleString() : ''}
                   </span>
                 </div>
@@ -112,10 +116,9 @@ export default function StatsDashboard() {
         </div>
       </div>
 
-      {/* Date range */}
       {stats.date_range.from && (
-        <p className="text-xs text-gray-400 border-t pt-2">
-          Data range: {stats.date_range.from} to {stats.date_range.to}
+        <p className="text-[10px] text-white/15 border-t border-white/5 pt-2">
+          Data: {stats.date_range.from} to {stats.date_range.to}
         </p>
       )}
     </div>

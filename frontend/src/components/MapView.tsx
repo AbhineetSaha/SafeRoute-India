@@ -14,7 +14,6 @@ import L from 'leaflet'
 import type { ScoredRoute, Hotspot, CommunityReport, SegmentRisk } from '../types'
 import { upvoteReport } from '../services/api'
 
-// Fix default marker icons (broken in Vite/webpack bundling)
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
@@ -26,20 +25,18 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 })
 
-const ROUTE_COLORS = ['#1a56db', '#9061f9', '#0e9f6e']
-const SELECTED_WEIGHT = 6
+const ROUTE_COLORS = ['#e5a00f', '#a78bfa', '#34d399']
+const SELECTED_WEIGHT = 5
 const UNSELECTED_WEIGHT = 3
-const UNSELECTED_OPACITY = 0.4
+const UNSELECTED_OPACITY = 0.35
 
-/** Interpolate between green (safe) and red (dangerous) based on risk 0-1 */
 function riskColor(risk: number): string {
-  const r = Math.round(34 + risk * (220 - 34))   // 34 → 220
-  const g = Math.round(197 + risk * (38 - 197))   // 197 → 38
-  const b = Math.round(94 + risk * (38 - 94))     // 94 → 38
+  const r = Math.round(16 + risk * (239 - 16))
+  const g = Math.round(185 + risk * (68 - 185))
+  const b = Math.round(129 + risk * (68 - 129))
   return `rgb(${r},${g},${b})`
 }
 
-// Fit map to bounds when routes change
 function BoundsUpdater({ routes }: { routes: ScoredRoute[] }) {
   const map = useMap()
   useEffect(() => {
@@ -63,12 +60,12 @@ const REPORT_TYPE_LABELS: Record<string, string> = {
 }
 
 const REPORT_TYPE_COLORS: Record<string, string> = {
-  harassment: '#dc2626',
-  poor_lighting: '#d97706',
-  unsafe_area: '#ea580c',
-  stalking: '#dc2626',
-  unsafe_transport: '#9333ea',
-  positive_safe_area: '#057a55',
+  harassment: '#ef4444',
+  poor_lighting: '#f59e0b',
+  unsafe_area: '#f97316',
+  stalking: '#ef4444',
+  unsafe_transport: '#a855f7',
+  positive_safe_area: '#10b981',
   other: '#6b7280',
 }
 
@@ -94,29 +91,29 @@ function MapClickHandler({ onClick }: { onClick?: (lat: number, lon: number) => 
 }
 
 const originIcon = L.divIcon({
-  html: `<div style="background:#057a55;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
-  iconSize: [14, 14],
+  html: `<div style="background:#10b981;width:16px;height:16px;border-radius:50%;border:3px solid #0a0e1a;box-shadow:0 0 10px rgba(16,185,129,0.6)"></div>`,
+  iconSize: [16, 16],
   className: '',
 })
 const destIcon = L.divIcon({
-  html: `<div style="background:#e02424;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
-  iconSize: [14, 14],
+  html: `<div style="background:#ef4444;width:16px;height:16px;border-radius:50%;border:3px solid #0a0e1a;box-shadow:0 0 10px rgba(239,68,68,0.6)"></div>`,
+  iconSize: [16, 16],
   className: '',
 })
 
 function reportIcon(reportType: string) {
   const color = REPORT_TYPE_COLORS[reportType] || '#6b7280'
   const isSafe = reportType === 'positive_safe_area'
-  const symbol = isSafe ? '✓' : '⚠'
+  const symbol = isSafe ? '\u2713' : '\u26A0'
   return L.divIcon({
     html: `<div style="
       background:${color};
       width:24px;height:24px;
       border-radius:50%;
-      border:2px solid white;
-      box-shadow:0 1px 4px rgba(0,0,0,.4);
+      border:2px solid #0a0e1a;
+      box-shadow:0 0 8px ${color}80;
       display:flex;align-items:center;justify-content:center;
-      color:white;font-size:12px;font-weight:bold;
+      color:white;font-size:11px;font-weight:bold;
     ">${symbol}</div>`,
     iconSize: [24, 24],
     iconAnchor: [12, 12],
@@ -135,7 +132,6 @@ export default function MapView({
   communityReports = [],
   onMapClick,
 }: Props) {
-  // India centre
   const defaultCenter: LatLngExpression = [20.5937, 78.9629]
 
   return (
@@ -145,23 +141,22 @@ export default function MapView({
       style={{ height: '100%', width: '100%' }}
       className="z-0"
     >
+      {/* Dark map tiles */}
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
         maxZoom={19}
       />
 
       <BoundsUpdater routes={routes} />
       <MapClickHandler onClick={onMapClick} />
 
-      {/* Routes — draw unselected first, then selected on top */}
       {routes.map((route, i) => {
         const isSelected = i === selectedIndex
         const positions = route.geometry as LatLngExpression[]
         const hasSegmentRisks = isSelected && route.segment_risks && route.segment_risks.length > 0
 
         if (hasSegmentRisks) {
-          // Render selected route as color-coded segments (green → red)
           return (
             <span key={i}>
               {route.segment_risks!.map((seg, j) => (
@@ -187,13 +182,12 @@ export default function MapView({
                   </Popup>
                 </Polyline>
               ))}
-              {/* Thin base polyline for continuity between segments */}
               <Polyline
                 positions={positions}
                 pathOptions={{
                   color: ROUTE_COLORS[i % ROUTE_COLORS.length],
                   weight: 2,
-                  opacity: 0.3,
+                  opacity: 0.2,
                 }}
               >
                 <Popup>
@@ -201,7 +195,7 @@ export default function MapView({
                   <br />
                   Safety Score: <strong>{route.safety_score}/100</strong>
                   <br />
-                  {route.distance_km} km · {Math.round(route.duration_minutes)} min
+                  {route.distance_km} km &middot; {Math.round(route.duration_minutes)} min
                 </Popup>
               </Polyline>
             </span>
@@ -224,7 +218,7 @@ export default function MapView({
               <br />
               Safety Score: <strong>{route.safety_score}/100</strong>
               <br />
-              {route.distance_km} km · {Math.round(route.duration_minutes)} min
+              {route.distance_km} km &middot; {Math.round(route.duration_minutes)} min
               <br />
               {route.accident_count_nearby} accidents nearby
             </Popup>
@@ -232,7 +226,6 @@ export default function MapView({
         )
       })}
 
-      {/* Origin / destination markers */}
       {origin && (
         <Marker position={origin} icon={originIcon}>
           <Popup>Origin</Popup>
@@ -244,7 +237,6 @@ export default function MapView({
         </Marker>
       )}
 
-      {/* Accident hotspot circles */}
       {showHotspots &&
         hotspots.map((h, i) => {
           const maxScore = Math.max(...hotspots.map(x => x.weighted_score), 1)
@@ -253,10 +245,10 @@ export default function MapView({
 
           const color =
             h.dominant_severity === 'fatal'
-              ? '#dc2626'
+              ? '#ef4444'
               : h.dominant_severity === 'grievous'
-              ? '#ea580c'
-              : '#d97706'
+              ? '#f97316'
+              : '#f59e0b'
 
           return (
             <CircleMarker
@@ -266,7 +258,7 @@ export default function MapView({
               pathOptions={{
                 color,
                 fillColor: color,
-                fillOpacity: 0.5,
+                fillOpacity: 0.4,
                 weight: 1,
               }}
             >
@@ -281,7 +273,6 @@ export default function MapView({
           )
         })}
 
-      {/* Community reports (women's safety mode) */}
       {womenSafetyMode &&
         communityReports.map(report => (
           <Marker
@@ -293,8 +284,8 @@ export default function MapView({
               <div style={{ minWidth: 160 }}>
                 <strong>{REPORT_TYPE_LABELS[report.report_type] || report.report_type}</strong>
                 <br />
-                <span style={{ fontSize: 11, color: '#666' }}>
-                  Severity: {'★'.repeat(report.severity)}{'☆'.repeat(5 - report.severity)}
+                <span style={{ fontSize: 11, color: '#94a3b8' }}>
+                  Severity: {'\u2605'.repeat(report.severity)}{'\u2606'.repeat(5 - report.severity)}
                 </span>
                 {report.description && (
                   <>
@@ -303,9 +294,9 @@ export default function MapView({
                   </>
                 )}
                 <br />
-                <span style={{ fontSize: 11, color: '#888' }}>
+                <span style={{ fontSize: 11, color: '#64748b' }}>
                   {report.upvotes} upvote{report.upvotes !== 1 ? 's' : ''}
-                  {report.status === 'verified' && ' · ✓ Verified'}
+                  {report.status === 'verified' && ' \u00B7 \u2713 Verified'}
                 </span>
                 <br />
                 <button
@@ -313,14 +304,15 @@ export default function MapView({
                   style={{
                     marginTop: 4,
                     fontSize: 11,
-                    background: '#f3f4f6',
-                    border: '1px solid #d1d5db',
-                    borderRadius: 4,
-                    padding: '2px 8px',
+                    background: 'rgba(229,160,15,0.15)',
+                    border: '1px solid rgba(229,160,15,0.3)',
+                    borderRadius: 6,
+                    padding: '3px 10px',
                     cursor: 'pointer',
+                    color: '#e5a00f',
                   }}
                 >
-                  👍 Upvote
+                  Upvote
                 </button>
               </div>
             </Popup>

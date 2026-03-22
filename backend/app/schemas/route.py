@@ -107,6 +107,23 @@ class RiskProfile(BaseModel):
     top_causes: List[TopCause]
 
 
+class RecommendationFactor(BaseModel):
+    """A single reason why one route is recommended over alternatives."""
+    category: str  # "score", "fatal", "severe", "danger_zones", "cause_profile", "distance_tradeoff", "infrastructure"
+    short: str  # one-line advantage, e.g. "3 fewer fatal accidents"
+    detail: Optional[str] = None
+    advantage_magnitude: float = Field(..., ge=0.0, le=1.0)
+
+
+class RecommendationExplanation(BaseModel):
+    """Structured explanation of why a route is recommended."""
+    headline: str
+    factors: List[RecommendationFactor]
+    score_comparison: str  # e.g. "Score: 87 vs 85 vs 72"
+    close_call: bool = False
+    close_call_note: Optional[str] = None
+
+
 class ScoredRoute(BaseModel):
     route_index: int
     geometry: List[Tuple[float, float]]  # [[lat, lon], ...]
@@ -130,6 +147,7 @@ class ScoredRoute(BaseModel):
 class RouteResponse(BaseModel):
     routes: List[ScoredRoute]
     recommended_index: int
+    recommendation_explanation: Optional[RecommendationExplanation] = None
     origin_address: Optional[str] = None
     destination_address: Optional[str] = None
     data_coverage_note: str = ""
